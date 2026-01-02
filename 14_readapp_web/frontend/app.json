@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "낭독하다",
+    "slug": "nangdok",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "nangdok",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nangdok.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "마이크 권한이 필요합니다. 녹음 기능을 사용하기 위해 접근을 허용해주세요."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.nangdok.app",
+      "permissions": [
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "transform": {
+        "engine": null
+      }
+    },
+    "plugins": [],
+    "experiments": {
+      "typedRoutes": true,
+      "tsconfigPaths": true
+    },
+    "env": {
+      "EXPO_ROUTER_APP_ROOT": "./app"
+    },
+    "extra": {
+      "firebaseApiKey": "AIzaSyD4WptvU8MtWXy41EA40pInJLin6WrX2dk",
+      "firebaseAuthDomain": "readapp-72154.firebaseapp.com",
+      "firebaseProjectId": "readapp-72154",
+      "firebaseStorageBucket": "readapp-72154.firebasestorage.app",
+      "firebaseMessagingSenderId": "834498201190",
+      "firebaseAppId": "1:834498201190:web:3a70d10a687e3536208fa7",
+      "apiUrl": "http://localhost:8005/api"
+    }
+  }
+}
