@@ -1,5 +1,243 @@
 # 낭독하다 — STT 아키텍처 설계 문서 (Option 1: whisper.cpp)
 
+## 📁 프로젝트 파일 구조
+
+### 루트 디렉토리 구조
+
+```
+14_readapp_web/
+├── 📄 문서 파일 (Documentation)
+│   ├── readme.md                  # 아키텍처 설계 (이 파일)
+│   ├── CLAUDE.md                  # 프로젝트 개발 가이드
+│   ├── plan.md                    # 프로젝트 계획서
+│   ├── AGENTS.md                  # 저장소 가이드라인
+│   ├── DEPLOYMENT.md              # 배포 가이드 (PWA + Android)
+│   ├── SECURITY_REPORT.md         # 보안 조치 완료 보고서
+│   ├── ERROR_HANDLING_GUIDE.md    # 에러 처리 패턴 가이드
+│   ├── NOTICE_MANAGEMENT.md       # 공지사항 시스템 가이드
+│   ├── POSTGRES_MIGRATION.md      # DB 마이그레이션 가이드
+│   ├── PRE_RELEASE_CHECKLIST.md   # 출시 전 점검 목록
+│   └── PRIVACY_POLICY.md          # 개인정보처리방침
+│
+├── 🐍 백엔드 (Backend - Python/FastAPI)
+│   ├── app/                       # FastAPI 앱 본체
+│   │   ├── main.py               # 앱 진입점 (CORS, Rate Limiting, 미들웨어)
+│   │   ├── config.py             # 환경 변수 설정 관리
+│   │   ├── database.py           # DB 세션 관리 (SQLAlchemy)
+│   │   ├── models.py             # ORM 모델 정의
+│   │   ├── auth.py               # JWT 인증 모듈
+│   │   ├── routers/              # API 라우터
+│   │   │   ├── auth.py           # 로그인/토큰 검증
+│   │   │   ├── stt.py            # STT 변환 (whisper.cpp)
+│   │   │   ├── summary.py        # LLM 요약 (Gemini)
+│   │   │   ├── ocr.py            # OCR 텍스트 추출
+│   │   │   ├── chat.py           # AI 독서 토론
+│   │   │   ├── notices.py        # 공지사항 CRUD
+│   │   │   ├── usage.py          # 일일 사용량/리워드
+│   │   │   ├── records.py        # 독서 기록 CRUD
+│   │   │   └── tasks.py          # 백그라운드 작업 상태
+│   │   ├── services/             # 비즈니스 로직 계층
+│   │   │   ├── whisper_service.py  # whisper.cpp 래퍼
+│   │   │   ├── llm_service.py      # Gemini API 클라이언트
+│   │   │   └── ocr_service.py      # OCR 처리 서비스
+│   │   └── utils/                # 유틸리티 모듈
+│   │       ├── audio.py          # 오디오 변환 (WAV)
+│   │       ├── logger.py         # 로깅 시스템
+│   │       ├── errors.py         # 표준 에러 응답
+│   │       ├── tasks.py          # 백그라운드 작업 큐
+│   │       ├── cache.py          # 인메모리 캐시
+│   │       └── validators.py     # 입력값 검증
+│   ├── tests/                    # 백엔드 테스트
+│   │   └── test_stt.py          # STT 모듈 테스트
+│   ├── scripts/                  # 설치 스크립트
+│   │   ├── setup_whisper.sh     # whisper.cpp 빌드
+│   │   └── download_model.sh    # Whisper 모델 다운로드
+│   ├── requirements.txt          # Python 의존성
+│   ├── .env                      # 환경 변수 (Git 제외)
+│   ├── .env.example              # 환경 변수 템플릿
+│   └── app.db                    # SQLite 데이터베이스 (개발용)
+│
+├── 📱 프론트엔드 (Frontend - Expo/React Native)
+│   └── frontend/
+│       ├── App.js                # React Navigation 진입점
+│       ├── app.json              # Expo 설정 (Firebase, API URL)
+│       ├── package.json          # NPM 의존성
+│       ├── metro.config.js       # Metro bundler 설정
+│       ├── babel.config.js       # Babel 설정 (NativeWind)
+│       ├── tailwind.config.js    # TailwindCSS 설정
+│       ├── app/                  # 화면 컴포넌트 (13개)
+│       │   ├── index.tsx         # 홈 (내 서재)
+│       │   ├── book-search.tsx   # 책 검색
+│       │   ├── book-detail.tsx   # 책 상세/기록/리뷰
+│       │   ├── record.tsx        # 녹음 (일일 한도 관리)
+│       │   ├── result.tsx        # STT 결과
+│       │   ├── record-detail.tsx # 기록 상세
+│       │   ├── calendar.tsx      # 독서 달력
+│       │   ├── stats.tsx         # 통계
+│       │   ├── reviews.tsx       # 서평 목록
+│       │   ├── review-detail.tsx # 서평 상세
+│       │   ├── notices.tsx       # 공지사항
+│       │   ├── login.tsx         # Firebase 로그인
+│       │   ├── settings.tsx      # 설정
+│       │   ├── search.tsx        # 검색
+│       │   └── intro.tsx         # 앱 소개
+│       ├── src/                  # 비즈니스 로직
+│       │   ├── components/       # 공통 컴포넌트
+│       │   │   ├── LoadingSpinner.tsx   # 로딩 인디케이터
+│       │   │   ├── ErrorMessage.tsx     # 에러 표시
+│       │   │   └── NetworkStatus.tsx    # 네트워크 상태 배너
+│       │   ├── contexts/         # React Context
+│       │   │   ├── ThemeContext.tsx     # 테마 (다크/라이트)
+│       │   │   ├── LanguageContext.tsx  # 다국어 (ko/en)
+│       │   │   └── AuthContext.tsx      # 인증 상태
+│       │   ├── services/         # API/스토리지
+│       │   │   ├── api.ts             # 백엔드 API 클라이언트
+│       │   │   ├── api-kakao.ts       # 카카오 도서 검색
+│       │   │   ├── firebase.ts        # Firebase Auth
+│       │   │   ├── firestore.ts       # Firestore 동기화
+│       │   │   └── storage.ts         # 로컬 스토리지
+│       │   ├── hooks/            # Custom Hooks
+│       │   │   └── useRecording.ts    # 크로스플랫폼 녹음
+│       │   ├── types/            # TypeScript 타입
+│       │   │   └── index.ts
+│       │   └── locales/          # 다국어 번역
+│       │       └── translations.ts
+│       ├── assets/               # 이미지 리소스
+│       │   ├── icon.png          # 앱 아이콘
+│       │   ├── splash.png        # 스플래시 화면
+│       │   ├── adaptive-icon.png # Android 적응형 아이콘
+│       │   └── logo.png          # 로고
+│       ├── public/               # PWA 리소스
+│       │   ├── manifest.json     # PWA 매니페스트
+│       │   └── sw.js             # Service Worker
+│       ├── .env                  # 환경 변수 (Git 제외)
+│       └── .env.example          # 환경 변수 템플릿
+│
+├── 📊 데이터 (Data)
+│   ├── models/                   # Whisper 모델 (Git 제외)
+│   │   └── ggml-small.bin       # Whisper small 모델
+│   ├── data/                     # 데이터 파일
+│   │   └── notices.json         # 공지사항 데이터
+│   ├── records/                  # 사용자 녹음 기록 (Git 제외)
+│   └── logs/                     # 로그 파일 (Git 제외)
+│
+└── 🔧 기타
+    ├── .gitignore               # Git 제외 파일
+    └── venv/                    # Python 가상환경 (Git 제외)
+```
+
+---
+
+### 📋 주요 파일별 기능 설명
+
+#### 백엔드 핵심 파일
+
+| 파일/폴더 | 기능 | 비고 |
+|-----------|------|------|
+| `app/main.py` | FastAPI 앱 진입점, 미들웨어, 라우터 등록 | 포트 8005 |
+| `app/config.py` | 환경 변수 로드 (API 키, DB URL) | .env에서 읽기 |
+| `app/auth.py` | JWT 토큰 생성/검증, 관리자 인증 | username: admin |
+| `app/routers/stt.py` | 오디오 → 텍스트 변환 (whisper.cpp) | 100MB 제한 |
+| `app/routers/usage.py` | 일일 사용량 추적, 리워드 관리 | 15분/일 |
+| `app/services/whisper_service.py` | whisper.cpp subprocess 실행 | 로컬 STT |
+| `app/services/llm_service.py` | Gemini API 요약 요청 | 키워드 추출 |
+
+#### 프론트엔드 핵심 파일
+
+| 파일/폴더 | 기능 | 비고 |
+|-----------|------|------|
+| `frontend/App.js` | React Navigation Stack Navigator | 13개 화면 |
+| `frontend/app.json` | Expo 설정, Firebase, API URL | 포트 8005 |
+| `frontend/app/index.tsx` | 홈 화면 (내 서재) | 책 목록 표시 |
+| `frontend/app/record.tsx` | 녹음 화면 | 15분 일일 한도 |
+| `frontend/src/services/api.ts` | 백엔드 API 클라이언트 | Firebase user ID 주입 |
+| `frontend/src/hooks/useRecording.ts` | 플랫폼별 녹음 훅 | Web: MediaRecorder, Native: expo-av |
+| `frontend/src/contexts/ThemeContext.tsx` | 테마 시스템 | 색상, 타이포그래피, 간격 |
+
+---
+
+### ⚠️ 불필요한 파일 관리
+
+#### 제거 권장 파일 (테스트/임시 파일)
+
+```bash
+# macOS 시스템 파일
+.DS_Store
+frontend/.DS_Store
+
+# 테스트 파일
+test.wav
+frontend/public/test.html
+
+# Vite 잔존 파일 (Expo 마이그레이션 완료)
+frontend/public/vite.svg
+frontend/src/main.tsx
+frontend/src/App.tsx
+
+# 사용자 데이터 (Git 제외 필수)
+records/*.json
+records/*.webm
+records/*.wav
+records/*.m4a
+
+# 로그 파일 (너무 많음)
+logs/*.log
+
+# 개발 환경 파일
+.env
+frontend/.env
+```
+
+#### .gitignore에 추가해야 할 패턴
+
+```gitignore
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# 환경 변수
+.env
+.env.local
+.env.*.local
+frontend/.env
+
+# 데이터베이스
+*.db
+*.sqlite
+*.sqlite3
+
+# Whisper 모델
+models/*.bin
+
+# 사용자 업로드
+records/*
+uploads/
+
+# 로그 파일
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.expo-shared/
+
+# 테스트 파일
+test.wav
+*.test.ts
+*.test.js
+```
+
+---
+
 ## 1. 문서 목적
 이 문서는 독서 기록 앱 **「낭독하다」**의 핵심 기능인 **낭독 음성 → 텍스트 변환(STT)** 을
 맥미니(Apple Silicon) 환경에서 **안정적으로 호스팅**하기 위한 기술 선택과 운영 기준을 정리한다.
