@@ -20,28 +20,62 @@ _PRETEXT_FILES = [
 ]
 
 
-def _strip_import_export(js: str) -> str:
-    """import / export 키워드를 제거해 ES 모듈 → 일반 스크립트로 변환."""
-    # import { ... } from '...' (multi-line 포함)
+def _extract_exports(js: str) -> set[str]:
+    """export된 심볼 이름 목록 추출."""
+    names = set()
+    for m in re.finditer(r"\bexport\s+function\s+(\w+)", js):
+        names.add(m.group(1))
+    for m in re.finditer(r"\bexport\s+(?:const|let|var)\s+(\w+)", js):
+        names.add(m.group(1))
+    for m in re.finditer(r"\bexport\s+class\s+(\w+)", js):
+        names.add(m.group(1))
+    return names
+
+
+def _extract_imports(js: str) -> list[str]:
+    """import된 심볼 이름 목록 추출."""
+    names = []
+    for m in re.finditer(r"import\s*\{([^}]+)\}\s*from", js):
+        for name in m.group(1).split(","):
+            name = name.strip()
+            if name:
+                # handle `as` aliases: take the local name
+                parts = name.split(" as ")
+                names.append(parts[-1].strip())
+    return names
+
+
+def _strip_imports(js: str) -> str:
+    """import 문 제거."""
     js = re.sub(
         r"import\s*\{[^}]*\}\s*from\s*['\"][^'\"]*['\"];?",
         "",
         js,
         flags=re.MULTILINE,
     )
-    # import '...'
     js = re.sub(r"import\s+['\"][^'\"]*['\"];?", "", js)
-    # export function → function
+    return js
+
+
+def _strip_exports(js: str) -> str:
+    """export 키워드 제거."""
     js = re.sub(r"\bexport\s+function\b", "function", js)
-    # export const → const
-    js = re.sub(r"\bexport\s+const\b", "const", js)
-    # export let / export var
-    js = re.sub(r"\bexport\s+(let|var)\b", r"\1", js)
-    # export class
+    js = re.sub(r"\bexport\s+(const|let|var)\b", r"\1", js)
     js = re.sub(r"\bexport\s+class\b", "class", js)
-    # export default
     js = re.sub(r"\bexport\s+default\s+", "", js)
     return js
+
+
+def _wrap_iife(js: str, exported_names: list[str]) -> str:
+    """코드를 IIFE로 감싸고 export 심볼을 window에 등록."""
+    if not exported_names:
+        return f"(function(){{\n{js}\n}})();"
+
+    assignments = "\n".join(
+        f"  window.{name} = typeof {name} !== 'undefined' ? {name} : undefined;"
+        for name in exported_names
+    )
+    return f"(function(){{\n{js}\n{assignments}\n}})();"
 
 
 @functools.lru_cache(maxsize=1)
@@ -61,16 +95,38 @@ def get_reading_html() -> str:
     """reading.html + pretext libs + reading.js + fox.png → self-contained HTML."""
     html = (STATIC_DIR / "reading.html").read_text(encoding="utf-8")
 
-    # 1) 번들링된 pretext 라이브러리
+    # 1) 각 pretext 파일을 IIFE로 스코프 분리
+    #    - import된 심볼은 window에서 읽도록 지역 변수로 매핑
+    #    - export된 심볼은 window에 등록
     pretext_parts = []
     for rel_path in _PRETEXT_FILES:
         js = (STATIC_DIR / rel_path).read_text(encoding="utf-8")
-        pretext_parts.append(_strip_import_export(js))
+
+        imported = _extract_imports(js)
+        exported = sorted(_extract_exports(js))
+
+        js = _strip_imports(js)
+        js = _strip_exports(js)
+
+        # import된 심볼을 window에서 가져오는 지역 선언 추가
+        if imported:
+            local_decls = "\n".join(
+                f"var {name} = window.{name};" for name in imported
+            )
+            js = local_decls + "\n" + js
+
+        pretext_parts.append(_wrap_iife(js, exported))
     pretext_bundle = "\n".join(pretext_parts)
 
-    # 2) reading.js — import 제거
+    # 2) reading.js — import → window 참조로 변환
     reading_js = (STATIC_DIR / "reading.js").read_text(encoding="utf-8")
-    reading_js = _strip_import_export(reading_js)
+    reading_imports = _extract_imports(reading_js)
+    reading_js = _strip_imports(reading_js)
+    if reading_imports:
+        local_decls = "\n".join(
+            f"var {name} = window.{name};" for name in reading_imports
+        )
+        reading_js = local_decls + "\n" + reading_js
 
     # 3) fox.png → base64 데이터 URI
     fox_png = (STATIC_DIR / "fox.png").read_bytes()
