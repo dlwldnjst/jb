@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>바오밥 미로 탈출</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #0a0a2e;
+    color: #f0f0f0;
+    font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    height: 100%;
+  }
+  #hud {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 6px 12px;
+    background: #111828;
+    font-size: 13px;
+    font-weight: bold;
+    z-index: 10;
+    border-bottom: 1px solid #222;
+  }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1px 0;
+  }
+  .hp-bar {
+    width: 100px; height: 12px;
+    background: #1a1a3e;
+    border-radius: 6px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .hp-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.3s, background-color 0.3s;
+  }
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  /* Touch D-pad */
+  #dpad {
+    display: none;
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+  }
+  .dpad-btn {
+    width: 52px; height: 52px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dpad-btn:active { background: rgba(255,255,255,0.28); }
+  .dpad-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+  }
+  @media (pointer: coarse) {
+    #dpad { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-row">
+    <span id="hudHp">❤️ <span class="hp-bar"><span class="hp-fill" id="hpFill"></span></span> <span id="hpText">100</span></span>
+    <span id="hudScore">⭐ 0</span>
+    <span id="hudLevel">레벨 1</span>
+    <span id="hudBaobab">🌳 0/8</span>
+    <span id="hudRemaining">🌱 0</span>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="dpad">
+  <div class="dpad-row"><div class="dpad-btn" data-dir="up">▲</div></div>
+  <div class="dpad-row">
+    <div class="dpad-btn" data-dir="left">◀</div>
+    <div class="dpad-btn" data-dir="down">▼</div>
+    <div class="dpad-btn" data-dir="right">▶</div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
